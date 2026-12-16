@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "moonwave"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "moonwave-faster"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "clap",
