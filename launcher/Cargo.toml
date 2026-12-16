@@ -1,0 +1,29 @@
+[package]
+name = "moonwave-faster"
+description = "The Moonwave CLI as one binary, for installing with Rokit."
+version = "1.4.2"
+license = "MPL-2.0"
+repository = "https://github.com/Roblox-Duck-Studios/moonwave-faster"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "moonwave"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[dependencies]
+moonwave = { path = "../extractor" }
+clap = { version = "4.6", features = ["derive"] }
+anyhow = "1.0.86"
+flate2 = "1.1"
+tar = "0.4"
+
+[build-dependencies]
+flate2 = "1.1"
+tar = "0.4"
+walkdir = "2.5.0"

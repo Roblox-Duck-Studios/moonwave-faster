@@ -1,11 +1,7 @@
-import { createRequire } from "module"
 import yargs from "yargs"
 import buildCommand from "./commands/build.js"
 import devCommand from "./commands/dev.js"
-
-const require = createRequire(import.meta.url)
-
-const version = require("../package.json").version as string
+import { version } from "./version.js"
 
 export interface Args {
   "out-dir": string

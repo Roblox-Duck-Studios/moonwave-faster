@@ -49,6 +49,24 @@ jobs:
       with:
         node-version: 22
 
-    - name: Install and type-check CLI
+    - name: Install, type-check and bundle CLI
       working-directory: ./cli
-      run: npm ci
+      run: |
+        npm ci
+        npm run tsc
+        npm run payload
+
+    - name: Build and lint moonwave
+      working-directory: ./launcher
+      run: |
+        cargo build --locked --release
+        cargo fmt -- --check
+        cargo clippy --locked --release
+
+    # Builds a real site with the binary, the way a Rokit user would
+    - name: Smoke test moonwave build
+      working-directory: ./launcher/fixture
+      run: |
+        ../target/release/moonwave extract src > /dev/null
+        ../target/release/moonwave build
+        test -f build/api/Greeter/index.html
