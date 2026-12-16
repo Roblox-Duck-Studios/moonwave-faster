@@ -1,9 +1,9 @@
 // Usage: node scripts/release.js 1.5.0
 //
-// Bumps every version, refreshes the lockfiles, commits, tags v<version> and
-// pushes. The tag starts .github/workflows/release.yml, which builds the
-// Rokit binaries and creates the GitHub release. Nothing is published to npm
-// or crates.io: those package names belong to upstream Moonwave.
+// Bumps every version, refreshes the lockfiles, commits and pushes. When the
+// bump reaches master, .github/workflows/release.yml builds the Rokit
+// binaries and creates the v<version> tag and GitHub release itself. Nothing
+// is published to npm or crates.io: those names belong to upstream Moonwave.
 import { execSync } from "child_process"
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs"
 import { tmpdir } from "os"
@@ -68,10 +68,6 @@ updateCargoVersion("launcher/Cargo.toml")
 run("cli", "npm run payload")
 run("launcher", "cargo check")
 
-const tag = `v${version}`
 run(process.cwd(), "git add .")
 run(process.cwd(), `git commit -m "chore(release): ${version}"`)
-run(process.cwd(), `git tag ${tag}`)
-
 run(process.cwd(), "git push")
-run(process.cwd(), `git push origin ${tag}`)
