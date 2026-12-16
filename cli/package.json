@@ -2,18 +2,19 @@
   "name": "moonwave",
   "version": "1.4.2",
   "description": "moonwave cli",
-  "main": "dist/index.js",
+  "main": "dist/cli.cjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "tsc --watch",
-    "tsc": "tsc",
-    "prepare": "tsc"
+    "build": "rspack build",
+    "dev": "rspack build --watch",
+    "tsc": "tsc --noEmit",
+    "payload": "rspack build && node scripts/payload.mjs",
+    "prepare": "rspack build"
   },
   "engines": {
     "node": ">=20.19"
   },
   "bin": {
-    "moonwave": "dist/index.js"
+    "moonwave": "dist/cli.cjs"
   },
   "repository": {
     "type": "git",
@@ -26,23 +27,25 @@
   },
   "homepage": "https://github.com/evaera/moonwave#readme",
   "type": "module",
-  "dependencies": {
+  "devDependencies": {
+    "@rspack/cli": "^2.3.7",
+    "@rspack/core": "^2.3.7",
+    "@types/fs-extra": "^11.0.4",
+    "@types/gh-pages": "^6.1.0",
+    "@types/node": "^22.20.5",
+    "@types/parse-git-config": "^3.0.1",
+    "@types/yargs": "^17.0.35",
     "cachedir": "^2.4.0",
     "chokidar": "^5.0.0",
     "fs-extra": "^11.4.1",
     "gh-pages": "^6.3.0",
     "parse-git-config": "^3.0.0",
     "toml": "^5.0.1",
-    "unzipper": "^0.12.5",
+    "typescript": "^5.9.3",
     "yargs": "^17.7.3"
   },
-  "devDependencies": {
-    "@types/fs-extra": "^11.0.4",
-    "@types/gh-pages": "^6.1.0",
-    "@types/node": "^22.20.5",
-    "@types/parse-git-config": "^3.0.1",
-    "@types/unzipper": "^0.10.11",
-    "@types/yargs": "^17.0.35",
-    "typescript": "^5.9.3"
-  }
+  "files": [
+    "dist",
+    "template"
+  ]
 }
