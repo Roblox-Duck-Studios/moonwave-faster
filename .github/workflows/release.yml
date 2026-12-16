@@ -9,16 +9,47 @@ permissions:
   contents: write
 
 jobs:
+  # The CLI bundle, template and plugin the `moonwave` binary embeds. It is
+  # the same on every platform, so it is built once.
+  payload:
+    name: Build CLI payload
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bundle the CLI with Rspack
+        working-directory: ./cli
+        run: |
+          npm ci
+          npm run payload
+
+      - name: Upload payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload
+          path: cli/payload
+          # The template has .npmrc and .gitignore
+          include-hidden-files: true
+          if-no-files-found: error
+
   build:
     name: Build ${{ matrix.label }}
+    needs: payload
     runs-on: ${{ matrix.runner }}
 
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Asset names include both OS and arch so Rokit (and the npm CLI)
-          # can pick the right binary, e.g. moonwave-extractor-v1.4.3-linux-x86_64.zip
+          # Asset names include both OS and arch so Rokit can pick the right
+          # one, e.g. moonwave-faster-v1.5.0-linux-x86_64.zip. Rokit prefers
+          # the asset named after the repo, so `moonwave-faster-*` (the full
+          # CLI) wins over `moonwave-extractor-*`.
           - label: windows-x86_64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
@@ -47,31 +78,46 @@ jobs:
           rustup default stable
           rustup target add ${{ matrix.target }}
 
-      - name: Build release binary
+      - name: Download payload
+        uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: cli/payload
+
+      - name: Build extractor
         working-directory: ./extractor
         run: cargo build --locked --release --target ${{ matrix.target }}
 
-      - name: Get asset name
+      - name: Build moonwave
+        working-directory: ./launcher
+        run: cargo build --locked --release --target ${{ matrix.target }}
+
+      - name: Get asset names
         shell: bash
         run: |
-          echo "ASSET_NAME=moonwave-extractor-${GITHUB_REF_NAME}-${{ matrix.label }}" >> "$GITHUB_ENV"
+          echo "EXTRACTOR_ASSET=moonwave-extractor-${GITHUB_REF_NAME}-${{ matrix.label }}" >> "$GITHUB_ENV"
+          echo "MOONWAVE_ASSET=moonwave-faster-${GITHUB_REF_NAME}-${{ matrix.label }}" >> "$GITHUB_ENV"
 
-      - name: Zip binary (Windows)
+      - name: Zip binaries (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        working-directory: extractor/target/${{ matrix.target }}/release
-        run: Compress-Archive moonwave-extractor.exe "$env:GITHUB_WORKSPACE/$env:ASSET_NAME.zip"
+        run: |
+          Compress-Archive "extractor/target/${{ matrix.target }}/release/moonwave-extractor.exe" "$env:EXTRACTOR_ASSET.zip"
+          Compress-Archive "launcher/target/${{ matrix.target }}/release/moonwave.exe" "$env:MOONWAVE_ASSET.zip"
 
-      - name: Zip binary (macOS / Linux)
+      - name: Zip binaries (macOS / Linux)
         if: runner.os != 'Windows'
-        working-directory: extractor/target/${{ matrix.target }}/release
-        run: zip "$GITHUB_WORKSPACE/$ASSET_NAME.zip" moonwave-extractor
+        run: |
+          zip -j "$EXTRACTOR_ASSET.zip" "extractor/target/${{ matrix.target }}/release/moonwave-extractor"
+          zip -j "$MOONWAVE_ASSET.zip" "launcher/target/${{ matrix.target }}/release/moonwave"
 
-      - name: Upload artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ASSET_NAME }}
-          path: ${{ env.ASSET_NAME }}.zip
+          name: binaries-${{ matrix.label }}
+          path: |
+            ${{ env.EXTRACTOR_ASSET }}.zip
+            ${{ env.MOONWAVE_ASSET }}.zip
           if-no-files-found: error
 
   release:
@@ -84,6 +130,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: binaries-*
           path: dist
           merge-multiple: true
 

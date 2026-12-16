@@ -27,19 +27,20 @@ Lua is the moon. The moon is your code. The moon influences the waves in the oce
 
 [Check out the Documentation website](https://eryn.io/moonwave/)
 
-## Installing the extractor with Rokit
+## Installing with Rokit
 
-Each release ships prebuilt `moonwave-extractor` binaries for Windows, macOS and Linux (x86_64 and ARM64), named so [Rokit](https://github.com/rojo-rbx/rokit) can install them:
-
-```sh
-rokit add Roblox-Duck-Studios/moonwave-faster moonwave-extractor
-```
-
-To make the Moonwave CLI use that binary instead of downloading its own, set `MOONWAVE_EXTRACTOR_PATH`:
+Each release ships a `moonwave` binary for Windows, macOS and Linux (x86_64 and ARM64) that [Rokit](https://github.com/rojo-rbx/rokit) can install. It is the whole Moonwave CLI: you do not need the `moonwave` npm package, and nothing is downloaded from upstream Moonwave.
 
 ```sh
-MOONWAVE_EXTRACTOR_PATH=moonwave-extractor moonwave build
+rokit add Roblox-Duck-Studios/moonwave-faster moonwave
+moonwave build
 ```
+
+- `moonwave build` and `moonwave dev` work as before. The website is built with Docusaurus, which runs on Node, so [Node.js 20.19+](https://nodejs.org/en/) must be on your `PATH` (or set `MOONWAVE_NODE` to a `node` binary).
+- `moonwave extract` is the extractor, built in.
+- The CLI is unpacked into your cache folder (`moonwave-faster/<version>-<id>`) the first time a version runs.
+
+The standalone extractor is still published too, as `moonwave-extractor-<version>-<os>-<arch>.zip` on each release.
 
 ## Faster builds
 
@@ -54,14 +55,18 @@ rspackBundler = false
 
 Requirements:
 - [Node.js 20.19+](https://nodejs.org/en/)
-- [Rust 1.75.0 and Cargo](https://rustup.rs/)
+- [Rust and Cargo](https://rustup.rs/) (stable)
 
 1. Clone this repository
-2. in `cli`, run `npm i`, `npm run tsc`, and `npm link`
+2. in `cli`, run `npm i` (this bundles the CLI with Rspack into `dist/cli.cjs`) and `npm link`
 3. in `docusaurus-plugin-moonwave`, run `npm i`
 4. in `extractor`, run `cargo install --path . --locked`
-5. in `cli`, run `npm run dev`
+5. in `cli`, run `npm run dev` (Rspack in watch mode)
 6. in another terminal, navigate to the project you want to test with, and run `MOONWAVE_DEV=1 moonwave dev`
+
+To build the Rokit binary, run `npm run payload` in `cli`, then `cargo build --release` in `launcher`. It embeds `cli/payload` (the bundled CLI, the site template and the Docusaurus plugin). To try it, run `launcher/target/release/moonwave build` in `launcher/fixture`.
+
+To release, run `node scripts/release.js <version>`. It bumps every version, tags `v<version>` and pushes; the Release workflow then builds the binaries and creates the GitHub release.
 
 You should now be able to change files in the `moonwave` folder and things should live-reload on your development website. If they don't, Ctrl+C the `moonwave dev` terminal and restart it. If you continue to have issues, try adding the `-i` flag to reinstall all dependencies.
 
