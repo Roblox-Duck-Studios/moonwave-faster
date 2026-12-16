@@ -2,15 +2,15 @@ import cachedir from "cachedir"
 import { execSync } from "child_process"
 import fs from "fs-extra"
 import parseGitConfig from "parse-git-config"
-import path, { dirname } from "path"
+import path from "path"
 import toml from "toml"
-import { fileURLToPath } from "url"
 import getDocusaurusConfig, {
   GenerateConfigParams,
 } from "./getDocusaurusConfig.js"
+import { version } from "./version.js"
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-
+// The CLI is bundled into dist/cli.cjs, so __dirname is dist/ and the
+// template sits next to it, in the repo and in the Rokit binary's payload.
 const TEMPLATE_PATH = path.join(__dirname, "../template")
 const ROOT_PATH = path.join(TEMPLATE_PATH, "root")
 
@@ -18,6 +18,14 @@ const SNIP_BEFORE = "<!--moonwave-hide-before-this-line-->"
 const SNIP_AFTER = "<!--moonwave-hide-after-this-line-->"
 const INDEX_EXTS = ["html", "js", "mdx", "md"]
 const COPY_FOLDERS = ["blog", "docs", "pages"] as const
+
+// The template's package.json installs docusaurus-plugin-moonwave from
+// file:./moonwave-plugin, so the site always uses this fork's plugin, never
+// the one on npm.
+const PLUGIN_DIR = "moonwave-plugin"
+// Records which Moonwave version installed the cached node_modules, so an
+// upgrade re-installs (the plugin is copied into node_modules on install).
+const STAMP_FILE = ".moonwave-version"
 
 const NO_README_TEXT = (title: string) => `# ${title}
 This project doesn't have a README.
@@ -339,6 +347,52 @@ function copyContentFolders(
   ) as FoldersEnabled
 }
 
+// Where the plugin's source is: the Rokit binary's payload puts it in
+// template/plugin; in a repo checkout it is ../../docusaurus-plugin-moonwave.
+function findPluginSource(): string {
+  const candidates = [
+    path.join(TEMPLATE_PATH, "plugin"),
+    path.resolve(__dirname, "../../docusaurus-plugin-moonwave"),
+  ]
+
+  const found = candidates.find((candidate) =>
+    fs.existsSync(path.join(candidate, "package.json"))
+  )
+
+  if (!found) {
+    throw new Error(
+      `Could not find docusaurus-plugin-moonwave, looked in: ${candidates.join(", ")}`
+    )
+  }
+
+  return found
+}
+
+function copyPlugin(tempDir: string) {
+  const devPluginPath = process.env.MOONWAVE_PLUGIN_PATH
+    ? path.resolve(process.cwd(), process.env.MOONWAVE_PLUGIN_PATH)
+    : process.env.MOONWAVE_DEV
+    ? path.resolve(__dirname, "../../docusaurus-plugin-moonwave")
+    : undefined
+
+  if (devPluginPath) {
+    // Link the plugin instead of copying it, so edits show up live. Its own
+    // dependencies come from its folder, so run `npm i` there first.
+    console.log(`Moonwave: Using development Docusaurus plugin: ${devPluginPath}`)
+
+    const packageJsonPath = path.join(tempDir, "package.json")
+    const packageJson = fs.readJSONSync(packageJsonPath)
+    packageJson.dependencies["docusaurus-plugin-moonwave"] = devPluginPath
+    fs.writeJSONSync(packageJsonPath, packageJson, { spaces: 2 })
+    fs.writeFileSync(path.join(tempDir, ".npmrc"), "install-links=false\n")
+    return
+  }
+
+  fs.copySync(findPluginSource(), path.join(tempDir, PLUGIN_DIR), {
+    filter: (src) => path.basename(src) !== "node_modules",
+  })
+}
+
 function needsCompleteRebuild(tempDir: string): boolean {
   if (process.env.MOONWAVE_DEV) {
     // We do fancy things to package.json in dev mode, which causes this code to always think a rebuild is needed
@@ -364,6 +418,15 @@ function needsCompleteRebuild(tempDir: string): boolean {
     console.log(
       "Moonwave: package.json differs from cached files, rebuilding..."
     )
+    return true
+  }
+
+  const stampPath = path.join(tempDir, STAMP_FILE)
+  if (
+    !fs.existsSync(stampPath) ||
+    fs.readFileSync(stampPath, "utf-8") !== version
+  ) {
+    console.log("Moonwave: cached files are from another version, rebuilding...")
     return true
   }
 
@@ -412,25 +475,8 @@ export function prepareProject(
 
   if (!options.skipRootCopy) {
     fs.copySync(ROOT_PATH, tempDir)
-
-    const moonwavePluginPath = process.env.MOONWAVE_PLUGIN_PATH
-
-    if (process.env.MOONWAVE_DEV || moonwavePluginPath) {
-      console.log(
-        `Moonwave: Using development Docusaurus plugin: ${
-          process.env.MOONWAVE_PLUGIN_PATH || "../../docusaurus-plugin-moonwave"
-        }`
-      )
-      const packageJsonPath = path.join(tempDir, "package.json")
-
-      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"))
-      packageJson.dependencies["docusaurus-plugin-moonwave"] =
-        moonwavePluginPath
-          ? path.resolve(process.cwd(), moonwavePluginPath)
-          : path.resolve(__dirname, "../../docusaurus-plugin-moonwave")
-
-      fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2))
-    }
+    copyPlugin(tempDir)
+    fs.writeFileSync(path.join(tempDir, STAMP_FILE), version)
   }
 
   // Create home page or copy readme
