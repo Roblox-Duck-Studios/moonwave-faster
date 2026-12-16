@@ -66,7 +66,7 @@ Requirements:
 
 To build the Rokit binary, run `npm run payload` in `cli`, then `cargo build --release` in `launcher`. It embeds `cli/payload` (the bundled CLI, the site template and the Docusaurus plugin). To try it, run `launcher/target/release/moonwave build` in `launcher/fixture`.
 
-To release, run `node scripts/release.js <version>`. It bumps every version, tags `v<version>` and pushes; the Release workflow then builds the binaries and creates the GitHub release.
+To release, run `node scripts/release.js <version>`. It bumps every version, commits and pushes. When the bump reaches `master`, the Release workflow builds the binaries and creates the `v<version>` tag and GitHub release itself.
 
 You should now be able to change files in the `moonwave` folder and things should live-reload on your development website. If they don't, Ctrl+C the `moonwave dev` terminal and restart it. If you continue to have issues, try adding the `-i` flag to reinstall all dependencies.
 
