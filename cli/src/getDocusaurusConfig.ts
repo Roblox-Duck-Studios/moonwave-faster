@@ -189,6 +189,11 @@ export default function getDocusaurusConfig({
         "@easyops-cn/docusaurus-search-local",
         {
           hashed: true,
+          // Only index content plugins that are on: indexing docs without a
+          // docs/ folder makes the search bar crash the build.
+          indexDocs: enablePlugins.docs,
+          indexBlog: enablePlugins.blog,
+          indexPages: true,
         },
       ],
     ],
